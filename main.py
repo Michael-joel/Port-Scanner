@@ -17,14 +17,6 @@ STATE_STYLES = {
     "Filtered": "yellow",
 }
 
-# menu key -> (label, scan function)
-SCAN_MODES = {
-    "1": ("TCP scan", tcp_scan_ports),
-    "2": ("SYN scan (stealth)", syn_scan_ports),
-    "3": ("ACK scan (firewall mapping)", ack_scan_ports),
-    "4": ("UDP scan", udp_scan_ports),
-    "5": ("FIN scan", fin_scan_ports),
-}
 
 def parse_arguments():
 
@@ -47,28 +39,27 @@ def parse_arguments():
     return parser.parse_args()
 
 def choose_scan_mode():
+
+    options = {str(i): key for i, key in enumerate(SCAN_TYPES, start=1)}
+
     menu = Table(title="Select scan mode")
     menu.add_column("Option", justify="center", style="cyan")
     menu.add_column("Scan type")
 
-    for key, (label, _) in SCAN_MODES.items():
-        menu.add_row(key, label)
-
-    menu.add_row("q", "Quit")          
+    for number, key in options.items():
+        menu.add_row(number, SCAN_TYPES[key][0])   # [0] is the label
+    menu.add_row("q", "Quit")
 
     console.print(menu)
 
     choice = Prompt.ask(
         "Choose a scan mode",
-        choices=list(SCAN_MODES.keys())+["q"],
+        choices=list(options) + ["q"],
         default="1",
         console=console,
     )
 
-    if choice == "q":
-        return None  
-    
-    return SCAN_MODES[choice]
+    return None if choice == "q" else options[choice]
 
 
 def display_results(resultsPerTarget):
@@ -101,21 +92,17 @@ def main():
         ports = parse_ports(args.ports)
         targets = parse_targets(args.target)
 
-        selection = choose_scan_mode()
+        scan_type  = choose_scan_mode()
 
-        if selection is None:
+        if scan_type is None:
             console.print("[yellow]Exiting.[/yellow]")
             return
 
-        label, scan_function = selection
-
-       
-
+        label = SCAN_TYPES[scan_type][0]        
         console.print(f"[yellow]Starting {label}...[/yellow]\n")
 
-        resultsPerTarget = scan_function(targets, ports, console=console)
-
-        display_results(resultsPerTarget)
+        results = scan_ports(targets, ports, scan_type, console=console)
+        display_results(results)
 
         console.print("\n[green]Scan completed![/green]")
 
